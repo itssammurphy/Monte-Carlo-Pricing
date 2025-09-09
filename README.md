@@ -15,7 +15,7 @@ This project implements:
 
 We model the underlying asset price at time $t$, $S_t$ with a Geometric Brownian Motion:
 
-$$ dS_t = \mu S_t\,dt + \sigma S_t\,dW_t\qquad t\in[t_0,T].$$
+$$ dS_t = \mu S_tdt + \sigma S_tdW_t\qquad t\in[t_0,T].$$
 
 It is useful to derive the analytical solution for this simulation, and we call on many useful results to do so. Firstly, let's recall Itô's lemma:
 
@@ -30,22 +30,22 @@ We can easily deduce the following from the above:
 - $\frac{\partial f}{\partial t}=0 $
 - $\frac{\partial f}{\partial S_t}=\frac{1}{S_t}$
 - $\frac{\partial^2 f}{\partial S_t^2}=\frac{-1}{S_t^2}$
-- $dS_t^2=(\mu S_t\,dt)^2+2\mu S_t\,dt\sigma S_t\,dW_t+(\sigma S_t\,dW_t)^2=0+0+\sigma^2S_t^2\,dW_t^2=\sigma^2S_t^2\,dt$
+- $dS_t^2=(\mu S_tdt)^2+2\mu S_tdt\sigma S_tdW_t+(\sigma S_tdW_t)^2=0+0+\sigma^2S_t^2dW_t^2=\sigma^2S_t^2dt$
 
-The last point above makes use of a few results from stochastic calc ($dt^2=0$, $dW_t^2=dt$ and $dt\,dW_t=0$) which I won't discuss here because these are just taken as known. We then substitute and get
+The last point above makes use of a few results from stochastic calc ($dt^2=0$, $dW_t^2=dt$ and $dtdW_t=0$) which I won't discuss here because these are just taken as known. We then substitute and get
 
-$$ df(S_t)=0+\frac{1}{S_t}(\mu S_t\,dt+\sigma S_t\,dW_t)+\frac{1}{2}\frac{-1}{S_t^2}\sigma^2S_t^2\,dt$$
+$$ df(S_t)=0+\frac{1}{S_t}(\mu S_tdt+\sigma S_tdW_t)+\frac{1}{2}\frac{-1}{S_t^2}\sigma^2S_t^2dt$$
 
 $$
-df(S_t) = \mu\,dt+\sigma\,dW_t-\frac{1}{2}\sigma^2\,dt
+df(S_t) = \mu dt+\sigma dW_t-\frac{1}{2}\sigma^2dt
 $$
 
-$$df(S_t)=\left(\mu-\frac{1}{2}\sigma^2\right)\,dt+\sigma\,dW_t$$
+$$df(S_t)=\left(\mu-\frac{1}{2}\sigma^2\right)dt+\sigma dW_t$$
 
 now integrating:
 
 $$
-\int\limits_{t_0}^Tdg(S_t)=\int\limits_{t_0}^T\left(\mu-\frac{1}{2}\sigma^2\right)\,dt+\int\limits_{t_0}^T\sigma\,dW_t=g(S_T)-g(S_{t_0})
+\int\limits_{t_0}^Tdg(S_t)=\int\limits_{t_0}^T\left(\mu-\frac{1}{2}\sigma^2\right)dt+\int\limits_{t_0}^T\sigma dW_t=g(S_T)-g(S_{t_0})
 $$
 
 $$
@@ -58,11 +58,23 @@ $$
 
 $$ \boxed{S_T = S_{t_0}\exp\left(\left(\mu-\frac{1}{2}\sigma^2\right)(T-T_0)+\sigma(W_T-W_{t_0})\right)}$$
 
-For discrete-time simulations like this one, the iterative
+For our simulation we want to find the $S_{t+\delta t}$ given $S_t$. This requires evaluating the below:
 
-$$ S_{t+\delta t}=S_t\exp\left(\left(\mu-\frac{1}{2}\sigma^2\right)\delta t+\sigma\sqrt{\delta t}\mathcal{Z}\right)$$
+$$\int\limits_{T}^{T+\delta T}df(S_t)=\int\limits_{T}^{T+\delta T}\left(\mu-\frac{1}{2}\sigma^2\right)dt+\int\limits_{T}^{T+\delta T}\sigma dW_t=f(S_{T+\delta T})-f(S_{T}) $$
 
-where $\mathcal{Z}\sim\mathcal{N}(0,1)$ is used. This is how I generated the simulated paths for the underlying asset.
+which will, in the same way as above, give
+
+$$ S_{T+\delta T} = S_T\exp\left[\left(\mu-\frac{1}{2}\sigma^2\right)\delta T+\sigma\left(W_{T+\delta T}-W_T\right)\right]$$
+
+the increments of the Wiener process $W_t$ are Gaussian and independent, that is $W_{t+u}-W{t}\sim\mathcal{N}(0,u)$. So we get
+
+$$ S_{T+\delta T} = S_T\exp\left[\left(\mu-\frac{1}{2}\sigma^2\right)\delta T+\sigma\mathcal{N}(0,\delta T)\right] $$
+
+which we standardise to get our final recurrence relation:
+
+$$ S_{T+\delta T}=S_T\exp\left(\left(\mu-\frac{1}{2}\sigma^2\right)\delta T+\sigma\sqrt{\delta T}\mathcal{Z}\right)$$
+
+where $\mathcal{Z}\sim\mathcal{N}(0,1)$. This is used for the paths of the underlying.
 
 ## File Structure
 

@@ -19,6 +19,24 @@ class EuropeanPut:
         return np.maximum(self.K - S_T, 0)
 
 
+class AmericanCall:
+    def __init__(self, K):
+        self.K = K
+        self.exerciseStyle = "american"
+
+    def immediatePayoff(self, S):
+        return np.maximum(S - self.K, 0)
+
+
+class AmericanPut:
+    def __init__(self, K):
+        self.K = K
+        self.exerciseStyle = "american"
+
+    def immediatePayoff(self, S):
+        return np.maximum(self.K - S, 0)
+
+
 class CashOrNothingBinaryCall:
     def __init__(self, K, payout):
         """Pays `payout` if S_T > K, else 0"""
