@@ -2,12 +2,12 @@ import numpy as np
 
 
 class GBM:
-    def __init__(self, mu=0, sigma=0.2, r=0.05, seed=None):
+    def __init__(self, sigma=0.2, r=0.05, seed=None):
         """Simulates asset prices with Geometric Brownian Motion
+        Risk-neutral assumption
 
         dS_t = r S_t dt + sigma S_t dW_t
         """
-        self.mu = mu
         self.sigma = sigma
         self.r = r
         self.rng = np.random.default_rng(seed)
@@ -25,7 +25,7 @@ class GBM:
         for t in range(1, nSteps + 1):
             paths[:, t] = (
                 paths[:, t-1] *
-                np.exp((self.mu - 0.5 * self.sigma**2) * dt +
+                np.exp((self.r - 0.5 * self.sigma**2) * dt +
                        self.sigma * np.sqrt(dt) * Z[:, t-1])
             )
 

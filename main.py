@@ -6,8 +6,8 @@ from src.simulators import MonteCarloSimulation, AmericanStyleMonteCarlo
 from src.plotting import *
 
 
-def main(S0, mu, sigma, r, T, nSteps, nPaths, seed=None, option=EuropeanCall):
-    process = GBM(mu, sigma, r, seed)
+def main(S0, sigma, r, T, nSteps, nPaths, seed=None, option=EuropeanCall):
+    process = GBM(sigma, r, seed)
 
     if hasattr(option, "exerciseStyle") and option.exerciseStyle == "american":
         monteCarlo = AmericanStyleMonteCarlo(
@@ -34,17 +34,16 @@ def main(S0, mu, sigma, r, T, nSteps, nPaths, seed=None, option=EuropeanCall):
 
 
 if __name__ == "__main__":
-    derivative = AmericanCall(350)
+    derivative = AmericanCall(190)
 
     # asset parameters
-    DTE = 15  # trading days
-    S0 = 300
-    mu = 0.0435
-    sigma = 0.2
+    DTE = 23  # trading days
+    S0 = 183.61
+    sigma = 0.31
     r = 0.0435
     T = DTE/252.0
     nSteps = DTE
-    nPaths = 1000
+    nPaths = 100000
     seed = None
 
-    main(S0, mu, sigma, r, T, nSteps, nPaths, seed, derivative)
+    main(S0, sigma, r, T, nSteps, nPaths, seed, derivative)

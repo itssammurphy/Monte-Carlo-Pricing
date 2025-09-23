@@ -29,55 +29,88 @@ class AmericanStyleMonteCarlo(MonteCarloSimulation):
         self.dt = T / nSteps
 
     def price(self, S0, option):
-        # generate the paths
+        # generate paths for asset underlying
         paths = self.process.genPaths(S0, self.T, self.nSteps, self.nPaths)
 
-        # cash flow matrix
+        # matrix of cash flows
         cashFlows = np.zeros_like(paths)
         cashFlows[:, -1] = option.immediatePayoff(paths[:, -1])
 
+        # work backwards through time using the Longstaff-Schwartz algorithm
         for t in range(self.nSteps - 1, 0, -1):
-            inTheMoneyMask = option.immediatePayoff(paths[:, t]) > 0
-            inTheMoneyPaths = paths[inTheMoneyMask, t]
-            inTheMoneyCashFlows = cashFlows[inTheMoneyMask, t+1:]
+            # get the current underlying price
+            S_t = paths[:, t]
+            immediateExerciseVal = option.immediatePayoff(S_t)
 
-            if len(inTheMoneyPaths) > 0:
-                # discount the future cash flow
-                futureVals = np.zeros(len(inTheMoneyPaths))
-                for i in range(len(inTheMoneyPaths)):
-                    futureVals[i] = np.sum([
-                        discount(cashFlow, self.r, (s - t) * self.dt) for s, cashFlow in enumerate(inTheMoneyCashFlows[i], start=t+1) if cashFlow > 0
-                    ])
+            # only consider ITM options as early exercisable
+            ITM = immediateExerciseVal > 0
+            itmIndices = np.where(ITM)[0]
 
-                X = inTheMoneyPaths.reshape(-1, 1)
-                y = futureVals
+            if len(itmIndices) == 0:
+                continue  # none in the money
 
-                # regress to find value of continuation as a function of spot price
-                X_basis = np.column_stack([
-                    inTheMoneyPaths,
-                    inTheMoneyPaths**2,
-                    inTheMoneyPaths**3
-                ])
+            continuationVals = np.zeros(len(itmIndices))
+
+            for i, pathIndex in enumerate(itmIndices):
+                futureVal = 0.0
+
+                # sum all the future discounted cash flows
+                for tFuture in range(t + 1, self.nSteps + 1):
+                    if cashFlows[pathIndex, tFuture] > 0:
+                        timeToFuture = (tFuture - t) * self.dt
+
+                        futureVal += discount(
+                            cashFlows[pathIndex, tFuture], self.r, timeToFuture
+                        )
+
+                continuationVals[i] = futureVal
+
+            # regress
+            S_itm = S_t[itmIndices]
+            intrinsicValue = np.maximum(S_itm - option.K, 0)
+
+            X = np.column_stack([
+                np.ones_like(S_itm),
+                S_itm / option.K,
+                S_itm,
+                S_itm**2,
+                intrinsicValue,
+                intrinsicValue**2
+            ])
+
+            nonConstCols = ~np.all(X == X[0, :], axis=0)
+            X = X[:, nonConstCols]
+
+            if X.shape[1] > 0 and len(S_itm) >= 5:
                 model = LinearRegression()
-                model.fit(X_basis, y)
-                continueValues = model.predict(X_basis)
+                model.fit(X, continuationVals)
+                predictedContinuation = model.predict(X)
 
-                immediateExerciseValue = option.immediatePayoff(inTheMoneyPaths)
-                exerciseMask = immediateExerciseValue > continueValues
+                for j, pathIndex in enumerate(itmIndices):
+                    if immediateExerciseVal[pathIndex] > predictedContinuation[j]:
+                        # exercise this option now
+                        cashFlows[pathIndex, t+1:] = 0.0
+                        cashFlows[pathIndex,
+                                  t] = immediateExerciseVal[pathIndex]
 
-                # update our cash flows
-                for i, index in enumerate(np.where(inTheMoneyMask)[0]):
-                    if exerciseMask[i]:
-                        # no future cash flow if exercised
-                        cashFlows[index, t:] = 0
-                        cashFlows[index, t] = immediateExerciseValue[i]
+            else:
+                for j, pathIndex in enumerate(itmIndices):
+                    if immediateExerciseVal[pathIndex] > continuationVals[j]:
+                        cashFlows[pathIndex, t+1:] = 0.0
+                        cashFlows[pathIndex,
+                                  t] = immediateExerciseVal[pathIndex]
 
+        # calculate the value of the options
         optionValues = np.zeros(self.nPaths)
         for i in range(self.nPaths):
             exerciseTimes = np.where(cashFlows[i, :] > 0)[0]
+
             if len(exerciseTimes) > 0:
                 firstExercise = exerciseTimes[0]
+                tte = firstExercise * self.dt
                 optionValues[i] = discount(
-                    cashFlows[i, firstExercise], self.r, firstExercise * self.dt)
-
+                    cashFlows[i, firstExercise], self.r, tte
+                )
+            else:
+                optionValues[i] = 0.0
         return optionValues, paths, cashFlows

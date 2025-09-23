@@ -34,15 +34,19 @@ def showSimulationResults(paths, discounted, option, r, price, nShow=50):
 
 
 def showAmericanSimulationResults(paths, discounted, cashFlows, option, r, price, T, nShow=50):
+
+    nSteps = paths.shape[1]
+    timeGrid = np.linspace(0, T, nSteps)
+
     fig, ax = plt.subplots(1, 3, figsize=(15, 4))
 
     # exercise points on paths
     for i in range(min(nShow, paths.shape[0])):
-        ax[0].plot(paths[i], alpha=0.5)
+        ax[0].plot(timeGrid,  paths[i], alpha=0.5)
         exerciseTimes = np.where(cashFlows[i, :] > 0)[0]
 
         if len(exerciseTimes) > 0:
-            ax[0].scatter(exerciseTimes[0], paths[i, exerciseTimes[0]],
+            ax[0].scatter(timeGrid[exerciseTimes], paths[i, exerciseTimes[0]],
                           color="red", s=30, zorder=5)
 
     ax[0].axhline(option.K, color="forestgreen", linestyle="-")
